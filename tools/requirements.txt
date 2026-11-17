@@ -1,0 +1,9 @@
+# Python tools for the ESP32 ChaCha20 benchmark
+#   pip install -r tools/requirements.txt
+pyserial>=3.5        # serial_logger.py
+paho-mqtt>=1.6       # mqtt_logger.py, decrypt_monitor.py
+cryptography>=41     # decrypt_monitor.py, gen_test_vectors.py
+pandas>=2.0          # analysis/analyze.py
+matplotlib>=3.7      # analysis/analyze.py
+numpy>=1.24          # analysis/analyze.py
+platformio>=6.1      # optional: build/flash from the command line
