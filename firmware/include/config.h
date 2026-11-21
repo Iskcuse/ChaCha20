@@ -25,7 +25,7 @@
  * Phase 3 needs Wi-Fi + broker + INA219/INA226 (skipped if no sensor found). */
 #define RUN_CRYPTO_BENCH 1
 #define RUN_MQTT_BENCH   1
-#define RUN_ENERGY_BENCH 0  /* in progress */
+#define RUN_ENERGY_BENCH 1
 
 /* ============ Phase 1: crypto micro-benchmark (cycles) ============ */
 #define CRYPTO_ITERATIONS 200  /* measured runs per (cipher, size, operation) */
