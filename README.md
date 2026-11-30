@@ -15,7 +15,7 @@ board.
 
 | | |
 |---|---|
-| Video demonstration | [Demo video](https://google.com) |
+| Video demonstration | [Demo video](https://drive.google.com/drive/folders/1QGtzFq4YXzsOW2W7cXnRzpO4Gp-kYJbD?usp=drive_link) |
 | Original proposal | [docs/proposal.md](docs/proposal.md) |
 | Analysis of outcomes | [docs/analysis.md](docs/analysis.md) |
 | Full results | [results/summary.md](results/summary.md) · energy (simulated): [results/simulation/summary.md](results/simulation/summary.md) |
@@ -151,7 +151,7 @@ Parametric source and print instructions: [hardware/enclosure/](hardware/enclosu
 | ![Serial output](docs/images/3_serial_output.png) | ![Decrypt monitor](docs/images/4_decrypt_monitor.png) |
 | **Serial log during a run** | **Live decryption on the PC (`tools/decrypt_monitor.py`)** |
 
-Demo video: https://google.com
+Demo video: https://drive.google.com/drive/folders/1QGtzFq4YXzsOW2W7cXnRzpO4Gp-kYJbD?usp=drive_link
 
 ## Quick start
 
