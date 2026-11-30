@@ -151,13 +151,28 @@ current flows through the shunt and the serial port still works, so
 USB-serial chip on the board (a constant offset that cancels out in the
 "above idle" numbers).
 
+### Energy phase without a sensor (simulation)
+
+The INA219 was not available for this project, so Phase 3 was reproduced in
+simulation. Without a sensor the firmware prints `ENERGY_SKIP` and continues.
+The simulation uses the clock cycles measured in Phase 1, a datasheet current
+model of the ESP32 and a virtual INA219 configured like `power_monitor.cpp`:
+
+```bash
+py simulation\energy_sim.py
+```
+Deterministic (seed 2026), needs numpy + matplotlib, writes
+`results/simulation/` (summary, CSV tables, plots). All its numbers are
+**simulated, not measured**; model and assumptions: `simulation/README.md`.
+
 ## 7. Analyse
 
 ```bash
 python analysis/analyze.py
 ```
-Reads every file in `results/raw/` and writes `results/summary.md`, three
-CSV summary tables and the plots in `results/plots/`.
+Reads every file in `results/raw/` and writes `results/summary.md`, the CSV
+summary tables (`energy_summary.csv` only if the logs contain ENERGY rows from
+a real sensor) and the plots in `results/plots/`.
 
 ## Troubleshooting
 
