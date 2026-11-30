@@ -5,18 +5,20 @@ compared with unencrypted MQTT payloads on an ESP32?**
 
 This project measures it. An ESP32 encrypts MQTT payloads with
 ChaCha20-Poly1305 (and, for comparison, with hardware-accelerated AES-128),
-times every operation with the CPU clock-cycle counter, measures the full MQTT
-round trip through a broker, and measures the board's energy with an INA219
-current sensor.
+times every operation with the CPU clock-cycle counter and measures the full
+MQTT round trip through a broker. The energy phase was designed for an INA219
+current sensor; because the sensor was not available it was done **in
+simulation** (`simulation/`), driven by the encryption times measured on the
+board.
 
-![Test bench](docs/images/bench_overview.jpg)
+![Test bench](docs/images/1_bench_overview.jpg)
 
 | | |
 |---|---|
-| Video demonstration | <!-- TODO: YouTube / Google Drive link --> |
+| Video demonstration | [Demo video](https://google.com) |
 | Original proposal | [docs/proposal.md](docs/proposal.md) |
 | Analysis of outcomes | [docs/analysis.md](docs/analysis.md) |
-| Full results | [results/summary.md](results/summary.md) |
+| Full results | [results/summary.md](results/summary.md) · energy (simulated): [results/simulation/summary.md](results/simulation/summary.md) |
 | Setup / replication guide | [docs/setup.md](docs/setup.md) |
 
 ---
@@ -44,7 +46,7 @@ The firmware runs three phases after boot and prints CSV rows:
 |---|---|---|
 | 1 Crypto | CPU cycles per encrypt / decrypt | `CCOUNT` cycle counter, 200 runs x 7 sizes x every available mode, Wi-Fi off |
 | 2 MQTT | End-to-end latency | ESP32 subscribes to its own topic; broker echoes each message; 100 msgs x 4 sizes x 3 modes |
-| 3 Energy | Energy per operation / message | INA219 sampled every 2 ms by a task on core 0, integrated over 10 s windows; idle baseline subtracted |
+| 3 Energy | Energy per operation / message | INA219 sampled every 2 ms by a task on core 0, integrated over 10 s windows; idle baseline subtracted. **Done in simulation** (no sensor available): `simulation/energy_sim.py` |
 
 **Modes compared**
 
@@ -67,43 +69,89 @@ independent pyca/cryptography library (`pio test -e native`), and with a
 self-test on every boot. `tools/decrypt_monitor.py` decrypts the ESP32's
 messages live on the PC, which shows the two implementations interoperate.
 
-## Results
+## Results (ESP32 @ 240 MHz, measured 21 Nov 2026)
+
+| 64-byte payload | Encrypt time | MQTT round-trip | Crypto share of RTT |
+|---|---:|---:|---:|
+| Plain (no encryption) | — | 13.4 ms | — |
+| ChaCha20-Poly1305 (software, this repo) | **39 µs** | 13.5 ms | **~0.3 %** |
+| AES-128-GCM (ESP32 hardware AES) | 89 µs | 13.9 ms | ~0.6 % |
+
+- Software ChaCha20-Poly1305 is **2.3–2.4× faster** than hardware AES-128-GCM (64 B and 1024 B), because on the classic ESP32 only the AES block is accelerated and GHASH runs in software.
+- 1200 MQTT messages, **0 lost**. Encryption adds less than 1 % to the round-trip even at 1024 B.
+
+
+### Energy (simulated)
+
+No INA219/INA226 current sensor was available, so with the instructor's approval the energy phase was done **in simulation** ([`simulation/`](simulation/README.md)): a datasheet current model of the ESP32, driven by the encryption times measured on the board, read by a virtual INA219 configured exactly like the firmware.
+
+| 64-byte message, 54 Mbps (simulated) | Energy above idle | Overhead vs plain |
+|---|---:|---:|
+| Plain | 55.7 µJ | — |
+| ChaCha20-Poly1305 | 61.3 µJ | **+5.6 µJ (+10 %)** |
+| AES-128-GCM (HW) | 66.0 µJ | +10.3 µJ (+18.5 %) |
+
+- Staying connected costs ~540 mW, so encryption adds only **~0.01 %** of the total energy per message (0.42 mAh per million messages).
+- At 54 Mbps the overhead is mostly CPU time; at 1 Mbps it is mostly the 28 extra bytes on air.
+- The simulation also shows that an INA219 at 10 msg/s could not resolve the per-message overhead: a PPK2/Joulescope would be needed.
+
+![Energy per message (simulated)](results/simulation/plots/sim_energy_per_message.png)
+![What the INA219 would see (simulated)](results/simulation/plots/sim_current_trace.png)
+
+Full tables: [`results/summary.md`](results/summary.md) · [`results/simulation/summary.md`](results/simulation/summary.md) · Analysis: [`docs/analysis.md`](docs/analysis.md)
 
 | Encryption time vs payload size | MQTT round-trip time |
 |---|---|
 | ![crypto](results/plots/crypto_time_vs_size.png) | ![rtt](results/plots/mqtt_rtt.png) |
-| **Energy per MQTT message** | **Crypto share of the round trip** |
-| ![energy](results/plots/energy_per_message.png) | ![share](results/plots/mqtt_crypto_share.png) |
+| **CPU cycles per byte** | **Crypto share of the round trip** |
+| ![cpb](results/plots/crypto_cycles_per_byte.png) | ![share](results/plots/mqtt_crypto_share.png) |
 
 Raw logs: [`results/raw/`](results/raw/). Summary tables:
 [`crypto_summary.csv`](results/crypto_summary.csv),
-[`mqtt_summary.csv`](results/mqtt_summary.csv),
-[`energy_summary.csv`](results/energy_summary.csv).
+[`mqtt_summary.csv`](results/mqtt_summary.csv). Simulated energy:
+[`results/simulation/`](results/simulation/).
 
 ## Hardware
 
 | Part | Qty |
 |---|---|
-| ESP32 DevKit V1 (ESP32-WROOM-32) | 1 |
-| INA219 (or INA226) current sensor, 0.1 ohm shunt | 1 |
-| USB data cable, jumper wires | - |
-| 5 V bench supply (energy phase) | 1 |
+| ESP32 DevKit, 30 pin (tested: ESP32-D0WD-V3, CH340, USB-C) | 1 |
+| INA219 (or INA226) current sensor, 0.1 ohm shunt - *planned for Phase 3, not available; energy was simulated* | (1) |
+| MB102 breadboard power module + 9 V adapter - *planned for Phase 3* | (1) |
+| Breadboard, USB-A to USB-C data cable, jumper wires (2 male-male, 5 male-female) | - |
 | 3D-printed enclosure | 1 |
 
 Full list: [hardware/BOM.md](hardware/BOM.md)
 
 ![Wiring](hardware/wiring/wiring_diagram.png)
 
-**Setup A** (Phases 1-2): ESP32 on USB. **Setup B** (Phase 3): the board is
-powered *through* the INA219 shunt from a 5 V supply, USB unplugged, results
-sent over MQTT. Details: [docs/setup.md](docs/setup.md).
+**Setup A** (Phases 1-2, used for all measurements): ESP32 on USB.
+**Setup B** (Phase 3, prepared but not built because the INA219 was not
+available): the board is powered *through* the INA219 shunt from a 5 V supply
+(MB102 module on the breadboard), USB unplugged, results sent over MQTT. The
+firmware and wiring are ready; without a sensor the firmware prints
+`ENERGY_SKIP`, and the energy phase is reproduced in simulation
+(`py simulation/energy_sim.py`). Details: [docs/setup.md](docs/setup.md).
+
+![Breadboard wiring with MB102](hardware/wiring/wiring_breadboard_mb102.png)
 
 ### 3D-printed enclosure
 
 A parametric OpenSCAD case (base + lid) holds both boards, routes the wires
 under the PCBs and leaves the USB port and the sensor terminal accessible.
-Source and STL files: [hardware/enclosure/](hardware/enclosure/).
+Parametric source and print instructions: [hardware/enclosure/](hardware/enclosure/).
 
+
+## Photos and video
+
+| | |
+|---|---|
+| ![Bench overview](docs/images/1_bench_overview.jpg) | ![ESP32 board](docs/images/2_esp32_board.jpg) |
+| **Test bench** | **ESP32-D0WD-V3 board (CH340, USB-C)** |
+| ![Serial output](docs/images/3_serial_output.png) | ![Decrypt monitor](docs/images/4_decrypt_monitor.png) |
+| **Serial log during a run** | **Live decryption on the PC (`tools/decrypt_monitor.py`)** |
+
+Demo video: https://google.com
 
 ## Quick start
 
@@ -123,8 +171,9 @@ pio run -e esp32dev -t upload
 cd ..
 
 # 4. record + analyse
-python tools/serial_logger.py --port COM5           # press EN on the board
+python tools/serial_logger.py --port COM4           # your port: pio device list
 python analysis/analyze.py                          # -> results/summary.md + plots
+python simulation/energy_sim.py                     # -> results/simulation/ (energy, simulated)
 ```
 
 Step-by-step guide with troubleshooting: [docs/setup.md](docs/setup.md).
@@ -141,17 +190,21 @@ esp32-chacha20-mqtt-benchmark/
 │   └── test/test_rfc8439/       unit tests + generated test vectors
 ├── tools/                       serial/MQTT loggers, live decrypt monitor, key + vector generators
 ├── analysis/analyze.py          logs -> tables + plots
-├── results/                     raw logs, summary tables, plots
-├── hardware/                    BOM, wiring diagram, 3D enclosure (OpenSCAD + STL)
+├── simulation/energy_sim.py     energy phase in simulation (virtual INA219)
+├── results/                     raw logs, summary tables, plots, simulation/ (simulated energy)
+├── hardware/                    BOM, wiring diagrams, 3D enclosure (OpenSCAD)
 └── docs/                        proposal, analysis, setup guide, photos, broker config
 ```
 
 ## Limitations
 
-* The INA219 averages over ~5 ms, so a single encryption (microseconds) cannot be
-  seen directly; energy per operation is derived from long loops and windows.
-* The board's current includes the voltage regulator and the USB-serial chip;
-  they add a constant offset that is removed by subtracting the idle baseline.
+* Energy is **simulated, not measured**: datasheet currents plus several
+  assumptions (board overhead, stack time, noise), driven by the measured
+  encryption times. Absolute values may be off by tens of percent; see
+  [simulation/README.md](simulation/README.md).
+* The simulation shows that the planned INA219 (~4 ms averaging) could measure
+  the CPU loops but not the per-message overhead at 10 msg/s; a real
+  measurement needs a PPK2 / Joulescope or a much higher message rate.
 * Keys are pre-shared constants and the nonce counter restarts on reboot (with a
   random prefix). This is fine for a benchmark, not for a product.
 * Wi-Fi conditions vary; RSSI is logged with every run (`META,wifi_rssi_dbm`).
@@ -168,26 +221,8 @@ measurements, analysis, enclosure and documentation.
 * Mbed TLS, https://github.com/Mbed-TLS/mbedtls
 * PubSubClient (MQTT for Arduino), https://github.com/knolleary/pubsubclient
 * Texas Instruments INA219 / INA226 datasheets, https://www.ti.com
+* Espressif, ESP32 Datasheet (power consumption by power modes, used by the energy simulation), https://www.espressif.com/en/support/documents/technical-documents
 * Eclipse Mosquitto, https://mosquitto.org
-
-## Project status (progress submission, 13 Nov 2026)
-
-This repository is a work in progress. Some links in this README point to
-files that do not exist yet and will be added before the final submission:
-
-| Missing for now | Will contain | Planned |
-|---|---|---|
-| `docs/images/` | Photos of the test bench and wiring | after the hardware is bought |
-| `results/plots/`, `results/summary.md` | Plots and tables from the measurements | 19 Nov |
-| `firmware/src/mqtt_bench.cpp`, `energy_bench.cpp`, `power_monitor.cpp` | MQTT latency and energy benchmarks | 15-18 Nov |
-| `docs/setup.md` | Step-by-step replication guide | 18 Nov |
-| `docs/analysis.md` | Analysis of outcomes | 22 Nov |
-| `hardware/enclosure/` | 3D-printed enclosure (OpenSCAD + STL) | 20 Nov |
-| Video link | Video demonstration | 22 Nov |
-
-Already done: proposal, ChaCha20-Poly1305 library with RFC 8439 unit tests
-(9/9 passing), clock-cycle benchmark firmware, wiring schematic and bill of
-materials.
 
 ## License
 
