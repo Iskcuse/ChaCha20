@@ -1,17 +1,15 @@
 # Photos
 
-Put the project photos here (JPG, about 1600 px wide, under 1 MB each) and use
-exactly these names so the links in the main README work:
+Photos and screenshots of the real test bench (own photos, no stock images).
+The main README links to exactly these names:
 
-| File | What to show |
+| File | What it shows |
 |---|---|
-| `bench_overview.jpg` | The whole setup: laptop, ESP32 in the enclosure, sensor, power supply |
-| `setup_a_usb.jpg` | Setup A: ESP32 on USB |
-| `setup_b_energy.jpg` | Setup B: bench supply -> INA219 -> ESP32, USB unplugged, wires visible |
-| `wiring_closeup.jpg` | Close-up of the INA219 pins and the ESP32 pins, labels readable |
-| `enclosure.jpg` | Printed case, open and closed |
-| `serial_output.png` | Screenshot of the serial log during a run |
-| `decrypt_monitor.png` | Screenshot of `tools/decrypt_monitor.py` (ciphertext vs. plaintext) |
+| `1_bench_overview.jpg` | The whole setup: laptop with Mosquitto, ESP32 on USB |
+| `2_esp32_board.jpg` | Close-up of the ESP32-D0WD-V3 board (CH340, USB-C) |
+| `3_serial_output.png` | Screenshot of the serial log during a benchmark run |
+| `4_decrypt_monitor.png` | Screenshot of `tools/decrypt_monitor.py` (ciphertext vs. plaintext) |
 
-Tips: daylight or a desk lamp from the side, plain background, phone camera
-held still, wires arranged so each connection can be followed.
+The energy setup (INA219 + MB102) was not built because the sensor was not
+available; its wiring is documented in `hardware/wiring/` and the energy phase
+was done in simulation (`simulation/`).
